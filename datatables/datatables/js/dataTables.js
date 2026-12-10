@@ -1,4 +1,4 @@
-/*! DataTables 3.1.6
+/*! DataTables 3.1.7
  * Copyright (c) SpryMedia Ltd - datatables.net/license
  */
 
@@ -1225,7 +1225,7 @@ function get$1(dataPoint) {
         // Build an object of get functions, and wrap them in a single call
         let o = {};
         each(dataPoint, function (key, val) {
-            if (val) {
+            if (val || val === 0) {
                 o[key] = get$1(val);
             }
         });
@@ -1719,6 +1719,14 @@ function add(el, nameFull, handler, selector, one) {
         setEventProp(event, 'currentTarget', callScope);
         setEventProp(event, 'delegateTarget', el);
         setEventProp(event, 'relatedTarget', event.relatedTarget);
+        event._originalStopPropagation = event.stopPropagation;
+        event.stopPropagation = () => {
+            event._propagationStopper = callScope;
+            event._originalStopPropagation();
+        };
+        if (event._propagationStopper && event._propagationStopper !== callScope) {
+            return;
+        }
         // If it was triggered, extra data can be passed through using the
         // arguments passed to trigger.
         let retVal = handler.apply(callScope, [event, ...(event._args || [])]);
@@ -5593,6 +5601,8 @@ function buildAjax(settings, data, fn) {
                     log(settings, 0, 'Ajax error', 7);
                 }
             }
+            // Can't draw if we are in this error handler, so we clear the flag.
+            settings.doingDraw = false;
             processingDisplay(settings, false);
         }
     };
@@ -5816,7 +5826,9 @@ function ajaxDataSrcParam(settings, param, json) {
 let __filter_div;
 let __filter_div_textContent;
 function createFilterDiv() {
-    __filter_div = Dom.c('div').get(0);
+    __filter_div = document.implementation
+        .createHTMLDocument('')
+        .createElement('div');
     __filter_div_textContent = __filter_div.textContent !== undefined;
 }
 /**
@@ -6022,6 +6034,8 @@ function filterData(settings) {
         row = data[rowIdx];
         if (row && !row.searchCellCache) {
             const rowFilterData = [];
+            // Check if the column type was invalidated
+            columnTypes(settings);
             for (j = 0, jen = columns.length; j < jen; j++) {
                 column = columns[j];
                 if (column.searchable) {
@@ -8623,10 +8637,8 @@ const header = (settings, cell, classes) => {
             var orderSpan = cell.find('.dt-column-order');
             orderSpan
                 .attr('role', 'button')
-                .attr('aria-label', orderable
-                ? col.ariaTitle +
-                    ctx.api.i18n('aria.orderable' + ariaType)
-                : col.ariaTitle);
+                .attr('aria-label', col.ariaTitle +
+                ctx.api.i18n('aria.orderable' + ariaType));
             if (tabIndex !== -1) {
                 orderSpan.attr('tabindex', tabIndex);
             }
@@ -8868,7 +8880,7 @@ const ext = {
      * Software version
      *  @type string
      */
-    version: '3.1.6'
+    version: '3.1.7'
 };
 //
 // Backwards compatibility. Alias to pre 1.10 Hungarian notation counter parts
